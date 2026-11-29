@@ -7,20 +7,17 @@
 # 民声智理 · 12345 市民热线多频工单 AI 智能研判与主动治理系统
 ### CivicPulse 12345 · Cognitive Dispatch, Closed-Loop Intake & AI Governance Platform
 
-**快慢双系统协同驱动基层减负 · 3D 数字人语音受理 · L1/L2/L3 主动治理与 48h 假闭环狙击 · 同镜像双域名多租户隔离**
+**快慢双系统协同驱动基层减负 · 3D 数字人语音受理 · L1/L2/L3 主动治理与 48h 假闭环狙击 · 多城市多租户物理隔离**
 
 <p align="center">
   <a href="https://12345.firetable.tech" target="_blank">
     <img src="https://img.shields.io/badge/🌐_政务_12345_主站-12345.firetable.tech-1E5AFF?style=for-the-badge&logo=cloudflare&logoColor=white" alt="政务 12345 主站" />
   </a>
-  <a href="https://ecom.firetable.tech" target="_blank">
-    <img src="https://img.shields.io/badge/🛒_电商客诉示范站-ecom.firetable.tech-0EA5E9?style=for-the-badge&logo=shopify&logoColor=white" alt="电商客诉示范站" />
-  </a>
   <a href="https://github.com/FireTable/12345" target="_blank">
     <img src="https://img.shields.io/badge/💻_源码仓库-FireTable%2F12345-0F172A?style=for-the-badge&logo=github&logoColor=white" alt="GitHub" />
   </a>
   <a href="docs/DEPLOY.md">
-    <img src="https://img.shields.io/badge/🚀_生产部署-ticket--radar%3Av0.1.7-0284C7?style=for-the-badge&logo=docker&logoColor=white" alt="Deploy" />
+    <img src="https://img.shields.io/badge/🚀_生产部署-ticket--radar%3Av0.1.30-0284C7?style=for-the-badge&logo=docker&logoColor=white" alt="Deploy" />
   </a>
 </p>
 
@@ -50,7 +47,6 @@
 </p>
 
 **[🌐 政务 12345 主站](https://12345.firetable.tech)** &nbsp;&bull;&nbsp;
-**[🛒 电商客诉示范站](https://ecom.firetable.tech)** &nbsp;&bull;&nbsp;
 **[🔄 全链路治理闭环](#-全链路智能治理闭环-end-to-end-closed-loop-capabilities)** &nbsp;&bull;&nbsp;
 **[🎬 系统全景宣传片](public/videos/民声智理_总览片_v1.mp4)** &nbsp;&bull;&nbsp;
 **[📖 部署运维手册](docs/DEPLOY.md)**
@@ -59,18 +55,16 @@
 
 </div>
 
-> **💡 双域名独立生产部署（同镜像 `ticket-radar:v0.1.7` 双容器运行）**：
-> - **政务 12345 主站**：[https://12345.firetable.tech](https://12345.firetable.tech)（容器 `12345-app`，`APP_DOMAIN=GOV_12345`）
+> **💡 生产在线部署（`ticket-radar:v0.1.30`）**：
+> - **政务 12345 主站**：[https://12345.firetable.tech](https://12345.firetable.tech)（容器 `12345-app`）
 >   - 预置示范站点：**广州市·天河区**（约 **10.6 万**条 / 106,543 条工单、21 街道）、**佛山市·顺德区**（约 **13.8 万**条 / 138,704 条工单、10 镇街）
-> - **跨行业电商客诉示范站**：[https://ecom.firetable.tech](https://ecom.firetable.tech)（容器 `12345-ecom-app`，`APP_DOMAIN=ECOMMERCE_CS`）
->   - 预置示范站点：**电商售后客诉中心**（**3,240** 条全渠道客诉 / **40** 个专题 / 8 渠道 × 7 分类），直观验证同一认知治理内核零改代码跨行业迁移能力
-> - **在线体验方式**：访问任意站点 `/login` 可在 2 秒内自助注册普通市民/买家账号体验 `/submit` 对话受理与进度闭环（RBAC 权限隔离，普通账号仅访问受理端）；本地开发初始化账号见下方 [3 步极速本地运行](#-3-步极速本地运行-quick-start)。
+> - **在线体验方式**：访问站点 `/login` 可在 2 秒内自助注册普通市民账号体验 `/submit` 对话受理与进度闭环（RBAC 权限隔离，普通账号仅访问受理端）；本地开发初始化账号见下方 [3 步极速本地运行](#-3-步极速本地运行-quick-start)。
 
 ---
 
 ## 🏙️ 核心政务痛点与破局之道 (Pain Points & Solutions)
 
-市民服务热线 12345（以及高并发电商售后客诉中心）是感知民生与服务痛点的“第一哨所”。在实际一线运转中，传统工单模式长期面临**六大顽疾**：
+市民服务热线 12345 是感知民生与治理痛点的“第一哨所”。在实际一线运转中，传统工单模式长期面临**六大顽疾**：
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
@@ -91,8 +85,8 @@
 │ 5. 公民隐私外泄与模型幻觉    │ 【传统】原文直传云端模型有隐私风险，地名机构易产生幻觉臆造 │
 │                              │ 【破局】🔒 3 层出网 PII 脱敏防火墙 + 法定白名单与别名知识库 │
 ├──────────────────────────────┼───────────────────────────────────────────────────────────┤
-│ 6. 跨城市迁移与跨行业壁垒    │ 【传统】单站点硬编码强绑定，切换城市或业务线需数周二次开发 │
-│                              │ 【破局】🌐 PG Schema 隔离 + AI Scout 30s 拓荒 + APP_DOMAIN 双域│
+│ 6. 跨城市迁移成本高          │ 【传统】单城市硬编码强绑定，切换城市站点需数周二次开发     │
+│                              │ 【破局】🌐 PostgreSQL Schema 物理隔离 + AI Scout 30s 拓荒  │
 └──────────────────────────────┴───────────────────────────────────────────────────────────┘
 ```
 
@@ -102,23 +96,23 @@
 
 民声智理已从“单点分析看板”演进为覆盖 **前端受理 → 缺资料补全 → 多频研判 → 分级治理 → 回访防假闭环 → 副驾驶决策** 的完整闭环平台：
 
-### 1. 🎙️ 市民/买家智能受理门户 (`/submit`)
+### 1. 🎙️ 市民智能受理门户 (`/submit`)
 - **3D 数字人「小蠢」+ 流式语音对话**：集成 [`@firetable/project-xiaochun`](package.json) 3D 交互数字人与 [`@firetable/stream-asr`](package.json) 流式语音识别，通过统一 `VoiceChatComposer` 支持边说边转写，开启麦克风自动打断数字人播报防回声；同步保留传统表单切换。
-- **自动结构化建单与隐私脱敏**：多轮对话自动抽取事由、分类、辖区/渠道、涉事主体与地点并动态追问缺项；手机号/身份证/邮箱等敏感信息经 `@civic/anonymizer` 自动打码保护。
-- **底部实时进度追踪与市民端重开**：提交后在页底「我的投诉/客诉进度」实时查看 4 态处置节点；已办结工单支持市民/买家一键点击 **「未解决，申请重开」**，直达后台假闭环督办队列。
+- **自动结构化建单与隐私脱敏**：多轮对话自动抽取事由、分类、所属镇街、涉事主体与地点并动态追问缺项；手机号/身份证/邮箱等敏感信息经 `@civic/anonymizer` 自动打码保护。
+- **底部实时进度追踪与市民端重开**：提交后在页底「我的投诉进度」实时查看 4 态处置节点；已办结工单支持市民一键点击 **「未解决，申请重开」**，直达后台假闭环督办队列。
 
 ### 2. 📑 工单中心：4 态统一流转与缺资料 Agent 补全 (`/tickets`)
 - **4 态统一状态机**：全站统一收敛为 `PENDING（待派单）→ DISPATCHED（已派单）→ IN_PROGRESS（处理中）→ RESOLVED（已办结）`，重开工单（`REOPENED`）与疑似假闭环单自动置顶优先督办。
-- **「缺资料」Tab + 一键让 Agent 跟进**：数据库由 `is_missing_info` 触发器持久化列实时标记缺失位置、涉事主体或电商短地址（`char_length <= 6`）的未办结工单；工作人员点击 **「Agent 跟进」** 即可拉起 `VoiceOutreachDialog` 语音外呼补全要素，自动回写工单字段并记入处置时间轴。
+- **「缺资料」Tab + 一键让 Agent 跟进**：数据库由 `is_missing_info` 触发器持久化列实时标记缺失位置、涉事主体或镇街的未办结工单；工作人员点击 **「Agent 跟进」** 即可拉起 `VoiceOutreachDialog` 语音外呼补全要素，自动回写工单字段并记入处置时间轴。
 - **「疑似假闭环」与「待人工复核」**：集中处置复发重开工单与低置信度异常抽取件，人工纠偏结果自动沉淀为辖区别名知识。
 
 ### 3. 🛡️ 智能治理中心：L1 / L2 / L3 分级自治与 48h 回访 (`/agent`)
 - **三级权限边界（Autonomy Levels，`lib/agent-governance.ts`）**：
-  - **L1 自动执行 (`L1_AUTO`)**：覆盖双域多频专题超期催办（`SLA_OVERDUE`）与电商低风险缺资料补全（`MISSING_INFO`），自动触发并写入处置台账；
-  - **L2 人工审批 (`L2_APPROVAL`)**：覆盖政务缺资料语音核实（`MISSING_INFO`）、双域 48h 满意度回访/假闭环重开（`REOPEN_CALLBACK`）及 Copilot `civic-action` 派单/升级/办结提案，仅生成草稿，必须由人工点击审批通过后生效；
-  - **L3 红线熔断 (`L3_BLOCKED`)**：命中 11 类政务涉稳/重大安全险情或电商食安/12315 监管/社媒舆情红线（`REDLINE_BLOCK`）时强制熔断，严禁 AI 自动外联，直接移交人工专班接管。
+  - **L1 自动执行 (`L1_AUTO`)**：覆盖多频专题超期催办（`SLA_OVERDUE`），自动触发并写入处置台账；
+  - **L2 人工审批 (`L2_APPROVAL`)**：覆盖缺资料语音核实（`MISSING_INFO`）、48h 满意度回访/假闭环重开（`REOPEN_CALLBACK`）及 Copilot `civic-action` 派单/升级/办结提案，仅生成草稿，必须由人工点击审批通过后生效；
+  - **L3 红线熔断 (`L3_BLOCKED`)**：命中 11 类政务涉稳/重大安全险情红线（`REDLINE_BLOCK`）时强制熔断，严禁 AI 自动外联，直接移交人工专班接管。
 - **48h 满意度回访 (`REOPEN_CALLBACK`)**：对已办结专题/工单发起 48 小时语音回访（L2 人工审批确认触发），一旦识别诉求人反馈未解决，当场判定 **疑似假闭环** 并重开升级。
-- **每日/专题治理专报**：一键汇总态势指标、重点镇街/渠道压力与风险清单，支持规范表格渲染与导出。
+- **每日/专题治理专报**：一键汇总态势指标、重点镇街压力与风险清单，支持规范表格渲染与导出。
 
 ### 4. 🤖 AI 研判副驾驶 (`LightCopilot`)
 - **1 轮并行预取极速简报**：命中简报类提问（`isBriefingPrefetchPrompt`）时，服务端并行预取 `region_overview`、`search_themes`、`list_townships` 三路脱敏汇总，单轮大模型调用即秒级流式吐出完整研判简报。
@@ -133,17 +127,17 @@
 
 | 路由 / 端点 | 模块名称 | 核心能力与定位 |
 | :--- | :--- | :--- |
-| `/` | 数据总览态势大盘 | 辖区天地图热力 / 电商仓网矩阵、核心 KPI、顶部 React Flow AI 研判流水线抽屉 |
-| `/submit` | 市民/买家受理门户 | 3D 数字人「小蠢」+ 语音转写对话建单、隐私脱敏、底部实时进度与重开申诉 |
+| `/` | 数据总览态势大盘 | 辖区天地图热力、核心 KPI、顶部 React Flow AI 研判流水线抽屉 |
+| `/submit` | 市民受理门户 | 3D 数字人「小蠢」+ 语音转写对话建单、隐私脱敏、底部实时进度与重开申诉 |
 | `/tickets` | 工单中心 | 4 态统一流转、`缺资料` + Agent 外呼补全、`疑似假闭环`、`待人工复核` |
 | `/agent` | 智能治理中心 | L1 自动执行 / L2 人工审批 / L3 红线熔断、48h 满意度回访与治理专报 |
-| `/themes` | 多频工单看板 | 同案同地群诉 / 同 SKU 客诉聚类列表、实体拓扑图谱与公文级处置预案 |
+| `/themes` | 多频工单看板 | 同案同地群诉聚类列表、实体拓扑图谱与公文级处置预案 |
 | `/multifreq` | 工单透势研判 | 紧急×重要四象限透视、天地图测绘热力、办结后复发假闭环风险雷达 |
 | `/screen` | 指挥调度大屏 | 4K/8K 城市运行管理中心（IOC）全景实时驾驶舱 |
 | `/dict` | 标准字典治理 | 法定镇街/社区白名单树、5,600+ 政务别名自学习知识库 |
 | `/sandbox` | 实时 X-Ray 演练沙箱 | 端到端实时观测 PII 脱敏、System-1 定性、要素抽取与假闭环撞库预览 |
 | `/admin/regions` | 多租户与算力管理 | PostgreSQL `region_{id}` Schema 隔离、AI Scout 30s 拓荒、Colab GPU 热挂载、MCP 授权 |
-| `/login` | 统一认证门户 | Better Auth 登录与市民/买家 2 秒自助注册（RBAC 双角色隔离） |
+| `/login` | 统一认证门户 | Better Auth 登录与市民 2 秒自助注册（RBAC 双角色隔离） |
 | `POST /api/mcp` | MCP Server | 遵循 Model Context Protocol (`2025-03-26`)，暴露 `list_regions`、`push_ticket`、`region_overview` |
 
 ---
@@ -156,7 +150,7 @@
 +--------------------------------------------------------------------------------------------------------------------+
 |                                    民声智理 · 自研四大核心内核套件协同架构                                           |
 +--------------------------------------------------------------------------------------------------------------------+
-| 📥 原始市民/买家工单 (文本 / 语音转写)                                                                              |
+| 📥 原始市民工单 (文本 / 语音转写)                                                                                   |
 |    ↓                                                                                                               |
 | 🔒 [@civic/anonymizer] (6 类 PII 可逆脱敏) ──→ 13μs 国标校验脱敏，生成 Session Keymap，公民隐私留存本地专网         |
 |    ↓ (Masked Text)                                                                                                 |
@@ -188,7 +182,7 @@
 ### 3. `@civic/anonymizer`：全要素可逆脱敏引擎与实体回填状态机
 > 详阅：[`packages/civic-anonymizer/README.md`](packages/civic-anonymizer/README.md)
 
-- **6 类政务/客诉敏感要素精准识别**：覆盖二代身份证（ISO 7064:1983.MOD 11-2 国标校验和）、机动车号牌、电子邮箱（优先级 0.92，防止邮箱前缀手机号被误截断）、手机与带区号固话（支持连字符/空格分隔，屏蔽超长流水号）、私密室内房号、自然人姓名（屏蔽群体泛词）；同时保留行政区划、街道社区与公共商户门头。
+- **6 类政务敏感要素精准识别**：覆盖二代身份证（ISO 7064:1983.MOD 11-2 国标校验和）、机动车号牌、电子邮箱（优先级 0.92，防止邮箱前缀手机号被误截断）、手机与带区号固话（支持连字符/空格分隔，屏蔽超长流水号）、私密室内房号、自然人姓名（屏蔽群体泛词）；同时保留行政区划、街道社区与公共商户门头。
 - **微秒级性能与深度安全回填**：12.8 万真实工单抽测均值 **13 微秒/件**（7.5 万单/秒）；`deanonymize()` 采用递归深拷贝 + 单次正则回调替换，免疫 JSON 转义破坏、`$&/$1` 注入、循环引用与 `__proto__` 原型污染，实现 **100.0%** 无损反向还原。
 
 ### 4. `@civic/embed`：高可靠工单向量嵌入与多节点容灾客户端
@@ -223,14 +217,14 @@
 | `missing_info` 缺资料聚合计数 | 天河区 (106,543 行) | 121.30 ms | **25.44 ms** | **4.8×**（0 磁盘读） |
 | `missing_info` 缺资料聚合计数 | 顺德区 (138,704 行) | 337.29 ms | **21.65 ms** | **15.6×**（缓冲 -93%，0 磁盘读） |
 | `workorder_stats` 统计面板 | 天河 / 顺德 | 157.51 / 348.88 ms | **54.03 / 63.02 ms** | **2.9× / 5.5×**（Index-Only Scan，0 磁盘读） |
-| `GET /api/clusters` 分页 / 摘要 | 天河 / 顺德 / 电商 | 4.14~6.86 MB | **5.4~7.6 KB**（zstd **1.3~1.9 KB**） | **载荷 -99.8%+**，回环热查 **13~21 ms** |
+| `GET /api/clusters` 分页 / 摘要 | 天河 / 顺德 | 4.14~6.86 MB | **5.4~7.6 KB**（zstd **1.3~1.9 KB**） | **载荷 -99.8%+**，回环热查 **13~21 ms** |
 | Better Auth 会话鉴权 | 全站并发 API | 每请求查 DB | 5 min HMAC `cookieCache` | **5.8×** 鉴权提速 |
 
 ---
 
 ## 📸 核心系统界面与全景研判矩阵 (System Showcase & Visual Matrix)
 
-系统遵循 **Civic Light** 现代政务设计体系，以下核心视窗均在生产环境（`ticket-radar:v0.1.7`）实机捕获（`01`–`09` 为 **4K 3840 × 2160**，`10`–`13` 为 **Retina 2880 × 1800**）；全站每个页面的功能、权限与接口说明详见 **[全站页面功能与界面说明 (docs/PAGES.md)](docs/PAGES.md)**：
+系统遵循 **Civic Light** 现代政务设计体系，以下核心视窗均在生产环境实机捕获（`01`–`09` 为 **4K 3840 × 2160**，`10`–`12` 为 **Retina 2880 × 1800**）；全站每个页面的功能、权限与接口说明详见 **[全站页面功能与界面说明 (docs/PAGES.md)](docs/PAGES.md)**：
 
 ### 旗舰总览 · 政企智能调度指挥驾驶舱大屏 (`/screen`)
 > 专为城市运行管理中心（IOC）指挥大厅设计，支持 4K/8K 巨幕投屏，集天地图全域民声热力、流式脉冲、AI 研判态势与多维指标于一体。
@@ -266,21 +260,21 @@
 | 07. 多租户与算力控制台 (`/admin/regions`) | 08. 统一认证门户 (`/login`) |
 | :--- | :--- |
 | ![多站点管理与 AI 拓荒](screenshots/07-admin-regions.png) | ![统一认证门户](screenshots/08-login-portal.png) |
-| **核心亮点**：PostgreSQL `region_{id}` 物理隔离、SuperAgent AI Scout 30 秒拓荒新辖区、Colab/Linux GPU 算力热挂载与 MCP 密钥管理。 | **核心亮点**：Civic Light 双域自适应登录/注册门户、Better Auth `cookieCache` 会话安全防护与管理端/市民端 RBAC 隔离。 |
+| **核心亮点**：PostgreSQL `region_{id}` 物理隔离、SuperAgent AI Scout 30 秒拓荒新辖区、Colab/Linux GPU 算力热挂载与 MCP 密钥管理。 | **核心亮点**：Civic Light 自适应登录/注册门户、Better Auth `cookieCache` 会话安全防护与管理端/市民端 RBAC 隔离。 |
 
 ### 第五层 · 全链路闭环受理与 L1 / L2 / L3 主动治理中枢
 
-| 10. 市民/买家 3D 语音对话受理门户 (`/submit`) | 11. 智能治理 · L1/L2/L3 分级自治与红线熔断 (`/agent`) |
+| 10. 市民 3D 语音对话受理门户 (`/submit`) | 11. 智能治理 · L1/L2/L3 分级自治与红线熔断 (`/agent`) |
 | :--- | :--- |
 | ![市民 3D 数字人语音受理门户](screenshots/10-submit-voice-xiaochun.png) | ![智能治理主动 Agent 中心](screenshots/11-agent-governance.png) |
 | **核心亮点**：3D 数字人「小蠢」+ 流式语音转写对话建单，自动核对镇街、地点与涉事主体并脱敏打码；支持切换传统表单与页底「我的投诉进度」实时追踪及假闭环一键重开。 | **核心亮点**：主动巡检驱动 L1 自动执行 / L2 人工审批 / L3 红线熔断三级分权，命中涉稳或食安红线强制禁用自动外联并转人工专班，全链路展示气隙脱敏占位符并一键生成每日研判专报。 |
 
-### 第六层 · 缺资料 Agent 外呼补全与跨行业电商独立示范站
+### 第六层 · 缺资料筛查与 3D 数字人 Agent 语音外呼补全
 
-| 12. 缺资料筛查与 3D 数字人 AI 语音外呼补全 (`/tickets`) | 13. 跨行业电商客诉独立示范站 (`ecom.firetable.tech`) |
-| :--- | :--- |
-| ![缺资料筛查与 AI 语音外呼补全](screenshots/12-tickets-missing-outreach.png) | ![电商售后客诉独立示范站](screenshots/13-ecommerce-domain.png) |
-| **核心亮点**：触发器部分索引毫秒筛出缺门牌/主体工单，一键拉起 3D 小蠢语音外呼弹窗（气隙脱敏 `{{PHONE_NUMBER_1}}`），补全要素自动回写工单与处置时间轴。 | **核心亮点**：复用同一生产镜像双容器运行（`APP_DOMAIN=ECOMMERCE_CS`），自动切换电商售后客诉中心（3,240 条客诉 / 40 个专题）与全渠道仓网客诉热度分布矩阵。 |
+| 12. 缺资料筛查与 3D 数字人 AI 语音外呼补全 (`/tickets`) |
+| :--- |
+| ![缺资料筛查与 AI 语音外呼补全](screenshots/12-tickets-missing-outreach.png) |
+| **核心亮点**：触发器部分索引毫秒筛出缺门牌/主体工单，一键拉起 3D 小蠢语音外呼弹窗（气隙脱敏 `{{PHONE_NUMBER_1}}`），补全要素自动回写工单与处置时间轴。 |
 
 ---
 
@@ -301,7 +295,7 @@
 
 | 层次 | 技术选型 | 说明与选型收益 |
 | :--- | :--- | :--- |
-| **全栈应用框架** | **Next.js 15.2 (App Router Standalone) + React 19** | 服务端流式渲染、单镜像双域运行与现代化交互体验 |
+| **全栈应用框架** | **Next.js 15.2 (App Router Standalone) + React 19** | 服务端流式渲染与现代化交互体验 |
 | **工作流与智能体** | **LangGraph JS (`@langchain/langgraph`)** | 确定性 DAG 研判流水线与 `LightCopilot` 多工具流式副驾驶 |
 | **数字人与语音** | **`@firetable/project-xiaochun` + `@firetable/stream-asr`** | 3D 数字人「小蠢」交互渲染 + 浏览器端流式 ASR 语音识别 |
 | **数据库 & ORM** | **PostgreSQL 16 (`pgvector`) + Drizzle ORM** | `region_{id}` 原生 Schema 物理隔离、触发器预计算列与覆盖索引零磁盘读 |
@@ -323,7 +317,7 @@ pnpm install
 ```
 
 ### 2. 配置环境变量与初始化数据库
-复制根目录的 [`.env.example`](.env.example) 为 `.env.local`，按需填入 PostgreSQL 连接、`APP_DOMAIN`（`GOV_12345` / `ECOMMERCE_CS` / `ALL`）与模型参数，一键完成迁移与初始化：
+复制根目录的 [`.env.example`](.env.example) 为 `.env.local`，按需填入 PostgreSQL 连接与模型参数，一键完成迁移与初始化：
 ```bash
 cp .env.example .env.local
 
@@ -369,19 +363,17 @@ pnpm dev
 
 ## 📚 专属文档导航体系 (Documentation)
 
-- 🖥️ **[全站页面功能与界面说明 (PAGES.md)](docs/PAGES.md)**：逐页拆解全站 15 个路由与 2 个全局抽屉的权限、交互模块、关联接口、双域差异与实机截图。
-- 🚀 **[系统生产部署与运维手册 (DEPLOY.md)](docs/DEPLOY.md)**：覆盖本地开发、双域名 Docker Compose 容器化编排（`12345-app` + `12345-ecom-app`）与纯离线私有化部署。
+- 🖥️ **[全站页面功能与界面说明 (PAGES.md)](docs/PAGES.md)**：逐页拆解全站 15 个路由与 2 个全局抽屉的权限、交互模块、关联接口与实机截图。
+- 🚀 **[系统生产部署与运维手册 (DEPLOY.md)](docs/DEPLOY.md)**：覆盖本地开发、单容器 Docker Compose 编排与纯离线私有化部署。
 - 📐 **[AI 研判认知工作流规范 (WORKFLOW.md)](docs/WORKFLOW.md)**：System-1/2 双系统图状态机、同案同地判准、向量嵌入与主动治理闭环规范。
 - 🗺️ **[空间地理与天地图 GIS 规范 (SPATIAL.md)](docs/SPATIAL.md)**：天地图 CGCS2000 测绘级底图无偏移对齐、四级镇街矢量面与时空核心提纯标准。
 - 🔌 **[Model Context Protocol 接入指南 (MCP.md)](docs/MCP.md)**：外部智能体通过 OAuth 2.0 与 Streamable HTTP 发现并调用政务研判工具。
 - 🗄️ **[多租户数据库设计与字典规范 (DBS.md)](docs/DBS.md)**：PostgreSQL Schema 物理隔离设计、性能索引、触发器与数据字典定义。
 - 📦 **[项目依赖清单与组件合规披露 (DEPS.md)](docs/DEPS.md)**：全栈生产/开发依赖清单、自研 4 大内核包映射与开源许可证合规声明。
-- 📈 **[系统架构演进与技术攻坚日志 (IMPROVE.md)](docs/IMPROVE.md)**：V1→V2 认知双系统、双域隔离、全链路闭环与 10 万+ 大表性能调优攻坚记录。
+- 📈 **[系统架构演进与技术攻坚日志 (IMPROVE.md)](docs/IMPROVE.md)**：V1→V2 认知双系统、多租户隔离、全链路闭环与 10 万+ 大表性能调优攻坚记录。
 - ✅ **[交付状态与协作红线总账 (TODOS.md)](docs/TODOS.md)**：已交付功能清单、版本收口进度与工程协作红线。
 - ☁️ **[Google Colab / 远程 GPU 算力套件 (scripts/colab/README.md)](scripts/colab/README.md)**：一键拉起 System-2 + BGE-M3 远程算力并热挂载到后台算力池。
-- 🤖 **双站在线 GEO / 大模型发现入口 (`llms.txt`)**：
-  - 政务 12345 主站：[https://12345.firetable.tech/llms.txt](https://12345.firetable.tech/llms.txt)
-  - 电商客诉示范站：[https://ecom.firetable.tech/llms.txt](https://ecom.firetable.tech/llms.txt)
+- 🤖 **在线 GEO / 大模型发现入口 (`llms.txt`)**：[https://12345.firetable.tech/llms.txt](https://12345.firetable.tech/llms.txt)
 
 ---
 

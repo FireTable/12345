@@ -1,15 +1,15 @@
 # 民声智理 · 系统部署与运维手册 (Deployment & Ops Guide)
 
-> **项目名称**：民声智理 · 12345 政务热线认知中枢与 AI 智能研判系统 (多城市 / 多租户 / 双业务域 V2 生产架构)  
+> **项目名称**：民声智理 · 12345 政务热线认知中枢与 AI 智能研判系统 (多城市 / 多租户 V2 生产架构)  
 > **研发团队**：赢了就回家吃鱼生  
-> **部署形态**：支持 **本地开发环境**、**VPS 云服务器双域名同镜像 Docker 部署** 及 **政务内网纯离线私有化部署**。
+> **部署形态**：支持 **本地开发环境**、**VPS 云服务器 Docker 容器化部署** 及 **政务内网纯离线私有化部署**。
 
 ---
 
 ## 目录
-1. [系统部署全景架构（双域名同镜像）](#一系统部署全景架构双域名同镜像)
+1. [系统部署全景架构](#一系统部署全景架构)
 2. [本地极速开发与启动](#二本地极速开发与启动)
-3. [VPS 云端双域名 Docker 容器化部署](#三vps-云端双域名-docker-容器化部署)
+3. [VPS 云端 Docker 容器化部署](#三vps-云端-docker-容器化部署)
 4. [Caddyfile 流式路由与压缩分流配置](#四caddyfile-流式路由与压缩分流配置)
 5. [迁移 `0012_perf_indexes.sql` 与 `VACUUM ANALYZE` 上线步骤](#五迁移-0012_perf_indexessql-与-vacuum-analyze-上线步骤)
 6. [政务信创/内网纯离线部署 (Ollama / vLLM / llama-server)](#六政务信创内网纯离线部署-ollama--vllm--llama-server)
@@ -18,39 +18,34 @@
 
 ---
 
-## 一、系统部署全景架构（双域名同镜像）
+## 一、系统部署全景架构
 
-系统通过运行期环境变量 `APP_DOMAIN` 实现**同镜像双实例双域名物理域隔离**：一份 `ticket-radar:v0.1.7` 生产镜像同时承载政务主站与电商售后独立站，共用后端 PostgreSQL 16 + `pgvector` 实例（按独立 Schema 隔离），前端由共享 Caddy 容器按子域与路径特性分流。
+系统采用 **Docker 容器化单应用实例 + 多租户 PostgreSQL 16 (`pgvector`) 独立 Schema 隔离** 架构，由共享 Caddy 容器负责自动 HTTPS 与流式/常规路由分流：
 
 ```text
 本地开发 / 演示机                          VPS 生产环境 (/opt/12345-stack/)
 ===================                       =========================================
 12345 项目源码                             ├── Dockerfile         (Node 22 + pnpm@9 + Next.js Standalone)
-  ↓ rsync                                  ├── docker-compose.yml (12345-postgres + 12345-app + 12345-ecom-app)
+  ↓ rsync                                  ├── docker-compose.yml (12345-postgres + 12345-app)
   + .env.vps (不入库)                       ├── .env.vps           (生产密钥与外部模型配置)
                                            └── db/migrations/*    (含 0011–0013 性能与审计迁移)
                                                  ↓ docker compose --env-file .env.vps up -d
                                            + 12345-postgres       (pgvector/pgvector:pg16, shm_size: 512m, 内网 :5432)
-                                           + 12345-app            (ticket-radar:v0.1.7, APP_DOMAIN=GOV_12345, :3100)
-                                           + 12345-ecom-app       (ticket-radar:v0.1.7, APP_DOMAIN=ECOMMERCE_CS, :3100)
+                                           + 12345-app            (ticket-radar:v0.1.30, :3100)
                                                  ↓ Docker 外部共享网络 (langgraph-app_default)
                                            langgraph-app-caddy-1  (共享 Caddy 反向代理 + 自动 HTTPS)
-                                             ├── https://12345.firetable.tech → 12345-app:3100
-                                             │     ├── @streaming (SSE/Copilot/Outreach/MCP) → flush_interval -1 (无压缩)
-                                             │     └── 普通路由                              → encode zstd gzip
-                                             └── https://ecom.firetable.tech  → 12345-ecom-app:3100
+                                             └── https://12345.firetable.tech → 12345-app:3100
                                                    ├── @streaming (SSE/Copilot/Outreach/MCP) → flush_interval -1 (无压缩)
                                                    └── 普通路由                              → encode zstd gzip
 ```
 
-### 双实例核心参数对照（与 `docker-compose.yml` 一致）
+### 生产服务核心参数（与 `docker-compose.yml` 一致）
 
-| 服务名 | 容器名 | 生产镜像 | 绑定域名 | `APP_DOMAIN` | `CIVIC_SKIP_BOOTSTRAP` |
-| :--- | :--- | :--- | :--- | :--- | :---: |
-| `app` | `12345-app` | `ticket-radar:v0.1.7` | `https://12345.firetable.tech` | `GOV_12345` | `"1"` |
-| `ecom-app` | `12345-ecom-app` | `ticket-radar:v0.1.7` | `https://ecom.firetable.tech` | `ECOMMERCE_CS` | `"1"` |
+| 服务名 | 容器名 | 生产镜像 | 绑定域名 | `CIVIC_SKIP_BOOTSTRAP` |
+| :--- | :--- | :--- | :--- | :---: |
+| `app` | `12345-app` | `ticket-radar:v0.1.30` | `https://12345.firetable.tech` | `"1"` |
 
-> **为什么生产设置 `CIVIC_SKIP_BOOTSTRAP="1"`**：`instrumentation.ts` 在 Node.js 运行时启动后默认延迟 2 秒自动触发 `/api/internal/cluster-bootstrap` 扫描全库未研判工单。双实例生产环境下将其关闭可避免容器滚动重启时瞬时抢占 LLM/Embedding 算力与数据库连接，按需由新工单入库、MCP 推送或管理员手动触发增量研判。
+> **为什么生产设置 `CIVIC_SKIP_BOOTSTRAP="1"`**：`instrumentation.ts` 在 Node.js 运行时启动后默认延迟 2 秒自动触发 `/api/internal/cluster-bootstrap` 扫描全库未研判工单。生产环境下将其关闭可避免容器滚动重启时瞬时抢占 LLM/Embedding 算力与数据库连接，按需由新工单入库、MCP 推送或管理员手动触发增量研判。
 
 ---
 
@@ -69,7 +64,6 @@ pnpm install
 # 2. 配置本地环境变量（切勿提交含真实密钥的 .env.local）
 cp .env.example .env.local
 # 编辑 .env.local：配置 DATABASE_URL、BETTER_AUTH_SECRET、TIANDITU_SERVER_KEY 及模型端点。
-# 本地调试多业务域可设 APP_DOMAIN=ALL；单域调试可设 GOV_12345 或 ECOMMERCE_CS。
 
 # 3. 一键初始化数据库结构、多租户站点与系统管理员
 pnpm db:init        # 执行表迁移、站点注册、行政边界、标准字典与管理员/市民账号
@@ -91,7 +85,7 @@ MCP 与页面同源：未带凭证的 `POST /api/mcp` 返回 `401` 并在 `WWW-A
 
 ---
 
-## 三、VPS 云端双域名 Docker 容器化部署
+## 三、VPS 云端 Docker 容器化部署
 
 > **生产节点参考规格**：
 > - **配置**：8 GB 内存 / 100 GB NVMe 固态硬盘 / 25 TB 每月流量配额
@@ -117,7 +111,7 @@ CITIZEN_USERNAME=citizen
 CITIZEN_PASSWORD=<使用 openssl rand -hex 12 生成>
 
 # ---------- Agent 安全守卫与限流 ----------
-ALLOWED_AGENT_HOSTS=12345.firetable.tech,ecom.firetable.tech
+ALLOWED_AGENT_HOSTS=12345.firetable.tech
 AGENT_RATE_LIMIT_PER_MIN=20
 
 # ---------- System 2 与 Embedding 端点 (可选固定 Colab Named Tunnel / Tailscale，或由 /admin/regions 动态管理) ----------
@@ -156,7 +150,7 @@ NEXT_PUBLIC_XIAOCHUN_EMBED_URL=https://xiaochun.firetable.tech/embed
 # SMTP_FROM="民声智理平台 <noreply@example.com>"
 ```
 
-### 2. 生产发布与双实例热更新流水线
+### 2. 生产发布与热更新流水线
 ```bash
 # 1. 本地类型检查与构建自测
 pnpm exec tsc --noEmit && pnpm build
@@ -165,11 +159,11 @@ pnpm exec tsc --noEmit && pnpm build
 rsync -avz --exclude={node_modules,.next,.git,*.tsbuildinfo,.env.local,.env.vps} \
   ./ root@<VPS_HOST>:/opt/12345-stack/
 
-# 3. VPS 构建新镜像 ticket-radar:v0.1.7 并启动双实例（app 构建镜像，ecom-app 复用同镜像）
+# 3. VPS 构建新镜像并重启应用实例与 Caddy
 ssh root@<VPS_HOST> 'cd /opt/12345-stack && \
   docker compose --env-file .env.vps build app && \
-  docker compose --env-file .env.vps up -d postgres app ecom-app && \
-  docker exec langgraph-app-caddy-1 caddy reload --config /etc/caddy/Caddyfile'
+  docker compose --env-file .env.vps up -d postgres app && \
+  docker restart langgraph-app-caddy-1'
 ```
 
 ### 3. VPS + 本地 Mac / Windows `ninfer` / Colab 混合算力接入模式
@@ -179,7 +173,7 @@ ssh root@<VPS_HOST> 'cd /opt/12345-stack && \
 - **Google Colab GPU (`COLAB`)**：支持命令行一键编排按需开通与销毁，并支持 **单域名 Cloudflare Named Tunnel 免复制挂载**：
   - **单域名固定隧道（推荐，`--tunnel auto`）**：在本机环境变量、仓库 `.env.local` / `.env`（`gitignored`）或 `~/.agents/.env` 配置 `CIVIC_COLAB_TUNNEL_TOKEN`（及可选 `CIVIC_COLAB_API_KEY`、`CIVIC_COLAB_HOSTNAME`，默认 `civic-colab.firetable.tech`）后，`pnpm colab:up` 自动选用 `named` 模式，通过 `0600` 文件 `/tmp/civic_colab_secrets.env` 注入凭证，固定映射 `https://civic-colab.firetable.tech/v1`（`:8132` LLM）与 `https://civic-colab.firetable.tech/embed/v1`（`:8133` Embedding），配合 `.env.vps` 中的静态配置实现**零 URL / Token 复制粘贴**即插即用；未配置 Tunnel Token 时自动回退至 `cloudflared` Quick Tunnel；
   - `pnpm colab:up`（一键拉起 L4 GPU + `bonsai-2-27b` + `BAAI/bge-m3` + 隧道，支持 `-- --gpu T4|L4|A100`、`-- --tunnel auto|named|cloudflared|tailscale`、`-- --public-host <host>`、`-- --show-token`、`-- --session <name>`）
-  - `pnpm colab:status` / `pnpm colab:test`（在线巡检显存与双域/单域名 E2E 校验）
+  - `pnpm colab:status` / `pnpm colab:test`（在线巡检显存与域名 E2E 校验）
   - `pnpm colab:stop` / `pnpm colab:verify`（清理 VM 凭证并销毁 VM 停止 CU 计费，或一键启动→E2E 校验→自动关停）
 - **并发度调度 (`SYSTEM_TWO_CONCURRENCY`)**：当挂载支持并发的 `ninfer-serve` 后端时，可在 `.env.local` / `.env.vps` 中显式设置 `SYSTEM_TWO_CONCURRENCY`（例如 Windows RTX 3080 `--max-concurrency 2` 时设 `2`，Colab L4 / A100 节点设 `4`）；未设置时 `backend/model.ts` 自动按健康活跃节点数动态调度。
 - 本地/Colab 节点在线时优先使用零 Token 成本算力；探活超时或繁忙时在毫秒~2 秒级自动平滑降级至云端 API。
@@ -190,7 +184,7 @@ ssh root@<VPS_HOST> 'cd /opt/12345-stack && \
 
 系统同时存在 **实时流式端点**（SSE 推送、Copilot Token 流、外呼语音流、MCP Streamable HTTP）与 **高吞吐 JSON/页面路由**。若对流式接口全局启用 gzip/zstd 缓冲压缩，会导致浏览器无法实时收到首字流式输出或 SSE 心跳积压；反之不对普通 API/页面启用压缩又会浪费传输带宽。
 
-因此在共享 Caddy 容器（`langgraph-app-caddy-1`）的 `/etc/caddy/Caddyfile` 中，双域名均采用 **`@streaming` 无压缩直通（`flush_interval -1`）+ 普通路由 `encode zstd gzip` 分流** 策略：
+因此在共享 Caddy 容器（`langgraph-app-caddy-1`）的 `/etc/caddy/Caddyfile` 中，采用 **`@streaming` 无压缩直通（`flush_interval -1`）+ 普通路由 `encode zstd gzip` 分流** 策略：
 
 ```caddyfile
 12345.firetable.tech {
@@ -205,21 +199,6 @@ ssh root@<VPS_HOST> 'cd /opt/12345-stack && \
     handle {
         encode zstd gzip
         reverse_proxy 12345-app:3100
-    }
-}
-
-ecom.firetable.tech {
-    @streaming {
-        path /api/sse* /api/copilot* /api/events* /api/agent/outreach* /api/mcp*
-    }
-    handle @streaming {
-        reverse_proxy 12345-ecom-app:3100 {
-            flush_interval -1
-        }
-    }
-    handle {
-        encode zstd gzip
-        reverse_proxy 12345-ecom-app:3100
     }
 }
 ```
@@ -251,15 +230,13 @@ ssh root@<VPS_HOST> 'docker exec 12345-postgres psql -U postgres -d ticket_radar
   VACUUM ANALYZE region_gz_tianhe.themes;
   VACUUM ANALYZE region_fs_shunde.tickets;
   VACUUM ANALYZE region_fs_shunde.themes;
-  VACUUM ANALYZE region_ecom_demo.tickets;
-  VACUUM ANALYZE region_ecom_demo.themes;
 "'
 
 # 3. 验证触发器与关键覆盖/部分索引已生效
 ssh root@<VPS_HOST> 'docker exec 12345-postgres psql -U postgres -d ticket_radar -c "
   SELECT schemaname, tablename, indexname
   FROM pg_indexes
-  WHERE schemaname IN (\x27region_gz_tianhe\x27, \x27region_fs_shunde\x27, \x27region_ecom_demo\x27)
+  WHERE schemaname IN (\x27region_gz_tianhe\x27, \x27region_fs_shunde\x27)
     AND indexname IN (
       \x27idx_tickets_missing_info_ct\x27,
       \x27idx_tickets_stats_cover\x27,
@@ -307,26 +284,22 @@ ssh root@<VPS_HOST> 'docker exec 12345-postgres psql -U postgres -d ticket_radar
 ## 八、日常运维与健康巡检命令
 
 ```bash
-# 1. 查看政务主站与电商独立站实时日志
+# 1. 查看政务主站实时日志
 ssh root@<VPS_HOST> 'docker logs -f --tail 100 12345-app'
-ssh root@<VPS_HOST> 'docker logs -f --tail 100 12345-ecom-app'
 
-# 2. 巡检双域名公开入口与登录页 HTTP 状态
-for host in https://12345.firetable.tech https://ecom.firetable.tech; do
-  for p in /login /api/public/overview /api/regions /.well-known/oauth-protected-resource; do
-    curl -fsS -o /dev/null -w "%{http_code} ${host}${p}\n" --max-time 15 "${host}${p}"
-  done
-  # 未带 Bearer Token 的 MCP 请求应返回 401
-  curl -sS -o /dev/null -w "%{http_code} POST ${host}/api/mcp (expect 401)\n" -X POST "${host}/api/mcp"
+# 2. 巡检公开入口与登录页 HTTP 状态
+host=https://12345.firetable.tech
+for p in /login /api/public/overview /api/regions /.well-known/oauth-protected-resource; do
+  curl -fsS -o /dev/null -w "%{http_code} ${host}${p}\n" --max-time 15 "${host}${p}"
 done
+# 未带 Bearer Token 的 MCP 请求应返回 401
+curl -sS -o /dev/null -w "%{http_code} POST ${host}/api/mcp (expect 401)\n" -X POST "${host}/api/mcp"
 
-# 3. 检查三大核心租户实时行数与缺资料计数
+# 3. 检查核心租户实时行数与缺资料计数
 ssh root@<VPS_HOST> 'docker exec 12345-postgres psql -U postgres -d ticket_radar -c "
   SELECT \x27region_gz_tianhe\x27 AS tenant, count(*) AS tickets, count(*) FILTER (WHERE is_missing_info) AS missing_info FROM region_gz_tianhe.tickets
   UNION ALL
-  SELECT \x27region_fs_shunde\x27, count(*), count(*) FILTER (WHERE is_missing_info) FROM region_fs_shunde.tickets
-  UNION ALL
-  SELECT \x27region_ecom_demo\x27, count(*), count(*) FILTER (WHERE is_missing_info) FROM region_ecom_demo.tickets;
+  SELECT \x27region_fs_shunde\x27, count(*), count(*) FILTER (WHERE is_missing_info) FROM region_fs_shunde.tickets;
 "'
 
 # 4. 检查 Postgres 关键运行时参数是否生效

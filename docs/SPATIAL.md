@@ -1,13 +1,13 @@
-# CivicRadar Spatial, Geo-Location & Dual-Domain Matrix Architecture Guide
+# CivicRadar Spatial, Geo-Location & CGCS2000 Architecture Guide
 
 > **Civic Intelligence (民声智理) · 12345 Public Hotline Cognitive Engine & AI Workflow**  
-> Spatial computing, multi-tier administrative division mesh, zero-drift CGCS2000 GIS visualization, and `hasGeoMap` dual-domain switching (Government GIS vs. E-Commerce Channel & Warehouse Matrix).
+> Spatial computing, multi-tier administrative division mesh, and zero-drift CGCS2000 GIS visualization.
 
 ---
 
 ## Table of Contents
 1. [Executive Summary](#1-executive-summary)
-2. [Dual-Domain `hasGeoMap` Switching (Gov GIS vs. E-Commerce Matrix)](#2-dual-domain-hasgeomap-switching-gov-gis-vs-e-commerce-matrix)
+2. [Domain GIS Topology Configuration (`hasGeoMap`)](#2-domain-gis-topology-configuration-hasgeomap)
 3. [Multi-Tier Spatial Data Hierarchy (`public/civic/*.geojson`)](#3-multi-tier-spatial-data-hierarchy-publiccivicgeojson)
 4. [Coordinate Reference Systems (CRS) & Pixel-Perfect Alignment](#4-coordinate-reference-systems-crs--pixel-perfect-alignment)
 5. [Front/Back Separation, Hardened Tile Proxy & `lib/map/` Modules](#5-frontback-separation-hardened-tile-proxy--libmap-modules)
@@ -20,28 +20,21 @@
 
 ## 1. Executive Summary
 
-CivicRadar treats spatial/topological structure as an **active dimension of incident reasoning, operational routing, and domain adaptation**:
+CivicRadar treats spatial/topological structure as an **active dimension of incident reasoning and operational routing**:
 
 - **Incident-to-Grid Binding (`GOV_12345`)**: Translates unstructured conversational citizen reports into structured CGCS2000 coordinates and statutory 4th-level subdistrict grids (镇街/街道).
-- **Dual-Domain Topology Adaptation (`hasGeoMap`)**: Driven by `DomainProfile.hasGeoMap` (`lib/domain-profile.ts`), government hotlines (`12345.firetable.tech`) render interactive Leaflet + Tianditu choropleth maps, while standalone e-commerce CS instances (`ecom.firetable.tech`) seamlessly switch to the **Omni-Channel & Warehouse Pressure Matrix (`DomainChannelMatrix`)** with zero GIS tile or geocode overhead.
+- **Interactive Choropleth & Geocoding Topology**: Driven by `DomainProfile` (`lib/domain-profile.ts`), the production platform (`12345.firetable.tech`) renders interactive Leaflet + Tianditu CGCS2000 choropleth maps across Cockpit (`/screen`), Trend Analysis (`/multifreq`), and Ticket Detail / Drawer (`/tickets`).
 - **Spatial Semantic Clustering**: Combines micro-spatial entity cleansing with `BAAI/bge-m3` embeddings to converge localized recurring incident clusters (多频高发群组).
 
 ---
 
-## 2. Dual-Domain `hasGeoMap` Switching (Gov GIS vs. E-Commerce Matrix)
+## 2. Domain GIS Topology Configuration (`hasGeoMap`)
 
 Each tenant stores a `DomainProfile` inside `public.regions.category_config_json` (parsed by `parseDomainProfile()` in `lib/domain-profile.ts`):
 
 | Domain (`domainType`) | Production Instance | `hasGeoMap` | Spatial / Topological Visualization |
 | :--- | :--- | :---: | :--- |
 | **`GOV_12345`** | `https://12345.firetable.tech` (`12345-app`) | `true` | Leaflet + Tianditu CGCS2000 basemap, 4th-level subdistrict GeoJSON choropleth (`CivicGeoMap` / `CockpitMap`), and per-ticket geo-pin card (`TicketGeoMapCard`). |
-| **`ECOMMERCE_CS`** | `https://ecom.firetable.tech` (`12345-ecom-app`) | `false` | Disables all GIS tile/geocode fetches; renders **`DomainChannelMatrix`** (`app/_components/civic/domain-channel-matrix.tsx`) across Cockpit (`/screen`) and Trend Analysis (`/multifreq`), and hides `TicketGeoMapCard` in Ticket Detail / Drawer (`/tickets`). |
-
-### `DomainChannelMatrix` Capabilities (`hasGeoMap: false`)
-- **Node Classification**: Automatically classifies tenant `subdistrict` / channel nodes into **平台店铺** (`store`: 天猫旗舰店, 京东自营店, 拼多多官方店), **直播渠道** (`live`: 抖音直播间), and **仓配节点** (`warehouse`: 华南冷链仓, 华东中心仓, 华北分拨仓, 跨境保税仓).
-- **Risk & Share Highlighting**: Highlights high-risk complaint nodes based on volume share (`>= 18%`), multi-frequency cluster density (`>= 4`), or high-risk category ratio (`>= 25%` for `食安与合规红线` / `假冒伪劣与欺诈`).
-- **Dual Visual Variants**: Supports Civic Light (`variant="light"`, used in `/multifreq`) and dark Obsidian (`variant="dark"`, used in `/screen` cockpit).
-- **Cluster API Alignment**: `app/api/clusters/route.ts` reads `domainProfile.hasGeoMap` to keep facet labels and regional filters aligned with townships (`hasGeoMap: true`) or channels/warehouses (`hasGeoMap: false`).
 
 ---
 
@@ -173,5 +166,5 @@ ALTER TABLE public.regions
 ## 9. Geo-Spatial Indexing & GEO/SEO Standards
 
 - **Schema.org & Geographic Metadata**: Emits `GovernmentService` / `SoftwareApplication` JSON-LD and standard `geo.region` / `geo.placename` / `geo.position` metadata in the root layout.
-- **`/llms.txt` Dynamic Manifest**: [`app/llms.txt/route.ts`](../app/llms.txt/route.ts) dynamically serves `/llms.txt` with canonical dual-domain architecture, System-1/2 dual-engine specs, Tianditu CGCS2000 standards, and MCP endpoints in clean Markdown.
+- **`/llms.txt` Dynamic Manifest**: [`app/llms.txt/route.ts`](../app/llms.txt/route.ts) dynamically serves `/llms.txt` with canonical system architecture, System-1/2 dual-engine specs, Tianditu CGCS2000 standards, and MCP endpoints in clean Markdown.
 - **Dynamic Robots & Sitemap**: `app/robots.ts` shields `/admin/` and `/mcp/authorize` while exposing public analytics routes; `app/sitemap.ts` registers core routes dynamically.

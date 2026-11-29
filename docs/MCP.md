@@ -2,8 +2,7 @@
 
 Agent 只需要目标站点的来源（`origin`）：
 - **本地开发**：`http://localhost:3000`
-- **政务热线生产站（`APP_DOMAIN=GOV_12345`）**：`https://12345.firetable.tech`
-- **电商售后生产站（`APP_DOMAIN=ECOMMERCE_CS`）**：`https://ecom.firetable.tech`
+- **政务热线生产站**：`https://12345.firetable.tech`
 
 不要在 `origin` 后拼接路径，也不要硬编码第二套后端地址。发现文档里的所有端点均由当次请求的 `origin`（优先读取 `x-forwarded-proto` / `x-forwarded-host`，本地兜底 `BETTER_AUTH_URL`）动态拼出。
 
@@ -11,14 +10,13 @@ Agent 只需要目标站点的来源（`origin`）：
 
 ---
 
-## 1. 业务域隔离（双域名同镜像）
+## 1. 多租户安全边界
 
-同一套代码通过 `APP_DOMAIN` 环境变量以双实例独立运行（见 `docker-compose.yml`）。`lib/mcp/tools.ts` 中 `list_regions`、`push_ticket`、`region_overview` 全部调用 `filterRegionsByAppDomain()` 强制隔离租户边界：
+`lib/mcp/tools.ts` 中的 `list_regions`、`push_ticket`、`region_overview` 均校验并返回当前站点允许访问的政务热线租户范围：
 
-| 对接域名 (`origin`) | 实例容器 | `APP_DOMAIN` | MCP 可见租户范围 |
-| :--- | :--- | :--- | :--- |
-| **`https://12345.firetable.tech`** | `12345-app` | `GOV_12345` | 仅政务热线租户（如 `gz_tianhe`、`fs_shunde`） |
-| **`https://ecom.firetable.tech`** | `12345-ecom-app` | `ECOMMERCE_CS` | 仅电商售后租户（如 `ecom_demo`） |
+| 对接域名 (`origin`) | 实例容器 | MCP 可见租户范围 |
+| :--- | :--- | :--- |
+| **`https://12345.firetable.tech`** | `12345-app` | 政务热线多城市租户（如 `gz_tianhe`、`fs_shunde`） |
 
 > 反向代理层（Caddyfile）已将 `/api/mcp*` 纳入 `@streaming` 路由（`flush_interval -1`，无压缩缓冲），确保 MCP 客户端低延迟稳定通信。
 
@@ -139,18 +137,18 @@ Accept: application/json, text/event-stream
 带有效令牌访问 `GET /api/mcp` 返回 HTTP `405`（`Allow: POST`）；令牌无效或已吊销返回带 `WWW-Authenticate` 的 `401`。工具结果封装在 `result.content[0].text`（JSON 字符串），业务失败时 `result.isError = true` 且 HTTP 状态码为 `200`。
 
 ### 工具 1：`list_regions`
-无参数。返回当前 `APP_DOMAIN` 允许访问的站点列表，每项包含 `id`、`name`、`city`、`province`。
+无参数。返回当前系统允许访问的政务热线站点列表，每项包含 `id`、`name`、`city`、`province`。
 
 ### 工具 2：`push_ticket`
 向指定站点写入**单条**工单（拒绝 `tickets` / `rows` 数组批量传入）。走 `buildRecordsFromRows` 与 `insertRecordsBatch`，以站点名称/城市/省份补全入库画像，来源通道记为 `"MCP"`。
 
 | 参数 | 必填 | 说明 |
 | :--- | :---: | :--- |
-| `regionId` | 是 | 必须是当前域名 `list_regions` 返回的 `id` |
+| `regionId` | 是 | 必须是当前站点 `list_regions` 返回的 `id` |
 | `content` | 是（与 `title` 至少其一） | 工单正文 |
 | `title` | 否 | 工单短标题 |
 | `ticketNo` | 否 | 业务单号；不传自动生成 `MCP-{时间戳}-000001`；重复单号计入 `duplicateCount` 不覆盖原单 |
-| `subdistrict` | 否 | 镇街名（政务域）或渠道/仓网名（电商域） |
+| `subdistrict` | 否 | 镇街名 |
 
 入库成功（`insertedCount > 0`）后自动触发该站点的异步增量研判（`triggerClusterJobAuto`）：
 - 经 System 1 快分类与 System 2 脱敏抽取后，与已有主题（含已办结复发主题）进行增量归并；
@@ -163,7 +161,7 @@ Accept: application/json, text/event-stream
 ### 工具 3：`region_overview`
 | 参数 | 必填 | 说明 |
 | :--- | :---: | :--- |
-| `regionId` | 是 | 必须在当前 `APP_DOMAIN` 允许范围内 |
+| `regionId` | 是 | 必须在允许访问的政务站点范围内 |
 
 复用与站点数据总览相同的 `loadOverview(0, regionId)`，返回 `regionId`、`ticketCount`、`themeCount`、`analyzedCount`、`multiFreqCount`、`avgDaily`、`topRegion`、`topCategory`，并附带 `highRiskCount`（`risk_level` 为 `HIGH` 或 `高危` 的主题数）。
 

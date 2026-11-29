@@ -46,7 +46,7 @@ erDiagram
     tickets ||--o{ agent_tasks : "主动治理任务关联"
 
     regions {
-        varchar(64) id PK "站点唯一标识(如 gz_tianhe, fs_shunde, ecom_demo)"
+        varchar(64) id PK "站点唯一标识(如 gz_tianhe, fs_shunde)"
         varchar(128) name "站点辖区/业务名"
         varchar(128) city "所属地级市或业务域"
         varchar(128) province "所属省份(默认广东省)"
@@ -71,17 +71,17 @@ erDiagram
         varchar(64) province "省份"
         varchar(64) city "城市"
         varchar(64) district "行政区"
-        varchar(64) subdistrict "法定镇街 / 电商渠道仓网"
-        varchar(64) source_category "标准民生分类 / 电商客诉分类"
+        varchar(64) subdistrict "法定镇街"
+        varchar(64) source_category "标准民生分类"
         varchar(64) ingest_district "导入原始行政区"
         varchar(64) ingest_subdistrict "导入原始镇街"
         varchar(64) ingest_category "导入原始分类"
         varchar(16) urgency "紧急程度(NORMAL/MEDIUM/URGENT)"
         integer sla_hours "System 1 办理时限(小时)"
         boolean stability_risk "System 1 是否涉稳"
-        varchar(255) canonical_subject "System 2 标准主体 / SKU"
+        varchar(255) canonical_subject "System 2 标准主体"
         varchar(128) event_type "System 2 事件类型"
-        varchar(255) address "System 2 具体地点 / 订单仓网明细"
+        varchar(255) address "System 2 具体地点"
         integer confidence "抽取置信度(0-100)"
         varchar(64) primary_theme_id "首要归属主题 ID"
         varchar(64) channel "诉求来源渠道"
@@ -106,8 +106,8 @@ erDiagram
     themes {
         varchar(64) id PK "多频主题唯一 ID"
         varchar(255) title "多频共性问题标题"
-        varchar(255) canonical_subject "标准责任主体/车牌/SKU"
-        varchar(255) canonical_location "标准发生空间点位/仓网"
+        varchar(255) canonical_subject "标准责任主体/车牌"
+        varchar(255) canonical_location "标准发生空间点位"
         varchar(128) event_type "核心事件类型"
         varchar(64) category "标准分类"
         varchar(32) risk_level "风险定级(HIGH/MEDIUM/LOW)"
@@ -187,7 +187,7 @@ erDiagram
 
 ## 二、多城市独立 Schema 物理隔离与真实租户规模
 
-系统采用 **PostgreSQL 独立 Schema 物理隔离 + `APP_DOMAIN` 业务域隔离** 架构，同一套 PostgreSQL 16 实例承载政务热线与电商售后双业务域，杜绝跨租户、跨业务域数据串扰：
+系统采用 **PostgreSQL 独立 Schema 物理隔离** 架构，同一套 PostgreSQL 16 实例承载多个城市/区县政务热线租户，杜绝跨租户数据串扰：
 
 ```text
 PostgreSQL 16 实例 (ticket_radar, image: pgvector/pgvector:pg16)
@@ -200,7 +200,6 @@ PostgreSQL 16 实例 (ticket_radar, image: pgvector/pgvector:pg16)
 │   └── 函数: compute_ticket_is_missing_info() / trg_tickets_sync_missing_info()
 ├── region_gz_tianhe   (广州市天河区 · GOV_12345 · ~106.5k 工单)
 ├── region_fs_shunde   (佛山市顺德区 · GOV_12345 · ~138.7k 工单)
-├── region_ecom_demo   (电商售后客诉示范站 · ECOMMERCE_CS · 3,240 工单)
 └── region_{id}        (任意新城市 AI Scout 拓荒独立 Schema)
     └── 独立表集: tickets / ticket_embeddings / themes / ticket_themes /
                   review_queue / vocabularies / aliases / task_progress /
@@ -211,27 +210,26 @@ PostgreSQL 16 实例 (ticket_radar, image: pgvector/pgvector:pg16)
 
 | 站点 ID (`regions.id`) | 物理 Schema (`schema_name`) | 所属业务域 (`domainType`) | 地理地图 (`hasGeoMap`) | 真实工单规模 | 说明 |
 | :--- | :--- | :--- | :---: | :---: | :--- |
-| **`gz_tianhe`** | `region_gz_tianhe` | `GOV_12345` | `true`（21 街道矢量网格） | **~106.5k** | 广州市天河区政务热线示范站点（`GOV_12345` 默认落点） |
+| **`gz_tianhe`** | `region_gz_tianhe` | `GOV_12345` | `true`（21 街道矢量网格） | **~106.5k** | 广州市天河区政务热线示范站点（默认落点） |
 | **`fs_shunde`** | `region_fs_shunde` | `GOV_12345` | `true`（10 镇街矢量网格） | **~138.7k** | 佛山市顺德区政务热线示范站点 |
-| **`ecom_demo`** | `region_ecom_demo` | `ECOMMERCE_CS` | `false`（全渠道仓网矩阵） | **3,240** | 电商售后客诉中心独立域（`ECOMMERCE_CS` 默认落点） |
 
-- **动态路由与业务域隔离**：应用通过 `lib/app-domain.ts` 读取运行期环境变量 `APP_DOMAIN`（`GOV_12345` / `ECOMMERCE_CS` / `ALL`），配合 `lib/tenant/request-region.ts` 与 `getRegionDb(regionId)` 强制过滤租户范围，同一镜像在 `12345.firetable.tech` 仅暴露政务租户、在 `ecom.firetable.tech` 仅暴露电商租户。
-- **新租户自动初始化**：`lib/tenant/schema-manager.ts` 的 `createTenantTables()` 在创建新 Schema 时自动启用 `vector` 与 `pg_trgm` 扩展、挂载域感知的 `trg_tickets_sync_missing_info` 触发器（根据 `category_config_json` 区分 `is_ecommerce`），并创建全部 `0011` 与 `0012` 性能索引。
+- **动态路由与租户隔离**：应用通过 `lib/tenant/request-region.ts` 与 `getRegionDb(regionId)` 强制校验与切换激活租户边界。
+- **新租户自动初始化**：`lib/tenant/schema-manager.ts` 的 `createTenantTables()` 在创建新 Schema 时自动启用 `vector` 与 `pg_trgm` 扩展、挂载 `trg_tickets_sync_missing_info` 触发器，并创建全部 `0011` 与 `0012` 性能索引。
 
 ---
 
 ## 三、核心数据表详细字典
 
 ### 0. 区域/站点注册花名册表：`regions` (`regionsTable` in `public` schema)
-> 存储全局已注册的城市/区县或业务域站点信息、独立 Schema 映射名、`DomainProfile` 配置与 GIS 边界资源。
+> 存储全局已注册的城市/区县站点信息、独立 Schema 映射名、`DomainProfile` 配置与 GIS 边界资源。
 
 | 字段名 | 数据库类型 | 约束 / 索引 | 描述 | 数据来源 / 算法说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| `id` | `VARCHAR(64)` | `PRIMARY KEY` | 站点唯一标识符 | 如 `gz_tianhe`、`fs_shunde`、`ecom_demo` |
-| `name` | `VARCHAR(128)` | `NOT NULL` | 站点辖区或业务名 | 如 `天河区`、`顺德区`、`电商售后中心` |
-| `city` | `VARCHAR(128)` | `NOT NULL, INDEX` | 所属地级市/业务线 | 如 `广州市`、`佛山市` |
+| `id` | `VARCHAR(64)` | `PRIMARY KEY` | 站点唯一标识符 | 如 `gz_tianhe`、`fs_shunde` |
+| `name` | `VARCHAR(128)` | `NOT NULL` | 站点辖区名称 | 如 `天河区`、`顺德区` |
+| `city` | `VARCHAR(128)` | `NOT NULL, INDEX` | 所属地级市 | 如 `广州市`、`佛山市` |
 | `province` | `VARCHAR(128)` | `NOT NULL, DEFAULT '广东省'` | 所属省份 | 默认 `广东省` |
-| `schema_name` | `VARCHAR(64)` | `NOT NULL, UNIQUE, INDEX` | 对应的独立物理 Schema | 如 `region_gz_tianhe`、`region_fs_shunde`、`region_ecom_demo` |
+| `schema_name` | `VARCHAR(64)` | `NOT NULL, UNIQUE, INDEX` | 对应的独立物理 Schema | 如 `region_gz_tianhe`、`region_fs_shunde` |
 | `svg_map_path` | `VARCHAR(255)` | `NULLABLE` | 备用 SVG 地图资源路径 | 历史兼容字段，现行 GIS 主走 GeoJSON + 天地图 |
 | `category_config_json` | `TEXT` | `NULLABLE` | `DomainProfile` 与分类配置 JSON | 含 `domainType`、`hasGeoMap`、`categories`、`channels`、`terminology`、`promptPersona` |
 | `geojson_boundary` | `TEXT` | `NULLABLE` | 三级行政区边界 GeoJSON | 由 `lib/map/boundary-service.ts` 拉取或上传 |
@@ -256,18 +254,18 @@ PostgreSQL 16 实例 (ticket_radar, image: pgvector/pgvector:pg16)
 | `masked_content` | `TEXT` | `NULLABLE` | 隐私脱敏展示文本 | 经 `@civic/anonymizer` 对人名、电话、证件号等 PII 掩码 |
 | `citizen_name` / `citizen_phone` | `VARCHAR(64)` | `NULLABLE` | 诉求人姓名 / 联系电话 | 脱敏掩码存储（如 `张*`、`138****1234`） |
 | `province` / `city` / `district` | `VARCHAR(64)` | `NULLABLE` (`district` 含 `TRGM`) | 省 / 市 / 行政区 | 所属行政区划 |
-| `subdistrict` | `VARCHAR(64)` | `INDEX, TRGM, NULLABLE` | 法定镇街 / 电商渠道仓网 | 政务域对齐法定镇街词典；电商域对应渠道/仓网名 |
-| `source_category` | `VARCHAR(64)` | `INDEX, TRGM, NULLABLE` | 标准分类 | 政务 7 大民生分类 / 电商 7 大客诉分类 |
+| `subdistrict` | `VARCHAR(64)` | `INDEX, TRGM, NULLABLE` | 法定镇街 | 对齐法定镇街词典 |
+| `source_category` | `VARCHAR(64)` | `INDEX, TRGM, NULLABLE` | 标准分类 | 政务 7 大民生分类 |
 | `ingest_district` / `ingest_subdistrict` / `ingest_category` | `VARCHAR(64)` | `NULLABLE` | 导入原始区划与分类 | 文件原始列（未经 AI 改写） |
 | `urgency` | `VARCHAR(16)` | `INDEX, DEFAULT 'NORMAL'` | 紧急程度 | `NORMAL` / `MEDIUM` / `URGENT`（涉稳或 3 级置为 `URGENT`） |
 | `sla_hours` | `INTEGER` | `NULLABLE` | 办理时限（小时） | System 1 输出：0、120、24、2 小时 |
 | `stability_risk` | `BOOLEAN` | `NULLABLE, PARTIAL INDEX` | 是否涉稳 | System 1 涉稳头 + 符号红线互锁判定 |
-| `canonical_subject` | `VARCHAR(255)` | `NULLABLE, TRGM` | 标准主体 / 涉事 SKU | System 2 抽取，最长 255 字 |
+| `canonical_subject` | `VARCHAR(255)` | `NULLABLE, TRGM` | 标准主体 | System 2 抽取，最长 255 字 |
 | `event_type` | `VARCHAR(128)` | `NULLABLE` | 核心事件类型 | System 2 抽取，最长 128 字 |
-| `address` | `VARCHAR(255)` | `NULLABLE, TRGM` | 具体地点 / 订单仓网明细 | System 2 抽取的事发地点 |
+| `address` | `VARCHAR(255)` | `NULLABLE, TRGM` | 具体地点 | System 2 抽取的事发地点 |
 | `confidence` | `INTEGER` | `NULLABLE` | 抽取置信度 (0~100) | 低于 60 进入人工复核队列；主体抽空时上限压至 55 |
 | `primary_theme_id` | `VARCHAR(64)` | `INDEX, NULLABLE` | 首要归属主题 ID | 聚类关联的多频群组 ID |
-| `channel` | `VARCHAR(64)` | `DEFAULT '市民服务热线'` | 诉求来源渠道 | 市民服务热线 / 政务微信 / MCP / 电商平台等 |
+| `channel` | `VARCHAR(64)` | `DEFAULT '市民服务热线'` | 诉求来源渠道 | 市民服务热线 / 政务微信 / 12345 网站 / MCP 等 |
 | `status` | `VARCHAR(32)` | `INDEX, DEFAULT 'PENDING'` | 工单流转状态 | 4 态统一：`PENDING`（待派单）/ `DISPATCHED`（已派单）/ `IN_PROGRESS`（处理中）/ `RESOLVED`（已办结），另含 `REOPENED`（假闭环重开，在 `tab=pending` 优先置顶） |
 | `create_time` | `TIMESTAMPTZ` | `INDEX, NULLABLE` | 登记时间 | 编号前 6 位对应的上海时区当天 00:00；无法解析时取正文时间 |
 | `closed_at` | `TIMESTAMPTZ` | `INDEX, NULLABLE` | 办结归档时间 | 结案时间戳 |
@@ -300,10 +298,10 @@ PostgreSQL 16 实例 (ticket_radar, image: pgvector/pgvector:pg16)
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | `VARCHAR(64)` | `PRIMARY KEY` | 多频主题唯一 ID | 如 `thm-{timestamp}-{index}` |
 | `title` | `VARCHAR(255)` | `NOT NULL, TRGM` | 多频共性问题标题 | 优先取一致具体主体或共同小区/地标 |
-| `canonical_subject` | `VARCHAR(255)` | `NOT NULL, INDEX, TRGM` | 标准责任主体 / SKU | 精确对齐的主体或字号 |
-| `canonical_location` | `VARCHAR(255)` | `NOT NULL, TRGM` | 标准空间位置 / 仓网 | 微观核心地点或渠道仓网 |
+| `canonical_subject` | `VARCHAR(255)` | `NOT NULL, INDEX, TRGM` | 标准责任主体 | 精确对齐的主体或字号 |
+| `canonical_location` | `VARCHAR(255)` | `NOT NULL, TRGM` | 标准空间位置 | 微观核心地点 |
 | `event_type` | `VARCHAR(128)` | `NOT NULL, TRGM` | 核心事件类型 | 抽象标准业务事件 |
-| `category` | `VARCHAR(64)` | `DEFAULT '城市管理', TRGM` | 标准分类 | 7 大民生分类 / 7 大电商客诉分类 |
+| `category` | `VARCHAR(64)` | `DEFAULT '城市管理', TRGM` | 标准分类 | 7 大民生分类 |
 | `risk_level` | `VARCHAR(32)` | `NOT NULL, INDEX, DEFAULT 'LOW'` | 风险研判等级 | `HIGH` / `MEDIUM` / `LOW`（规则定档，LLM 不可降级） |
 | `risk_reason` | `TEXT` | `NULLABLE` | 风险归因分析 | 诉求集中度、涉稳与假闭环归因 |
 | `ticket_count` | `INTEGER` | `NOT NULL, INDEX, DEFAULT 0` | 聚类关联工单数 | 群组内成员件数 |
@@ -475,7 +473,7 @@ PostgreSQL 16 实例 (ticket_radar, image: pgvector/pgvector:pg16)
 | 字段名 | 数据库类型 | 约束 / 索引 | 描述 |
 | :--- | :--- | :--- | :--- |
 | `id` | `VARCHAR(64)` | `PRIMARY KEY` | 审计记录唯一 ID |
-| `region_id` | `VARCHAR(64)` | `NOT NULL, INDEX` | 目标租户站点 ID（如 `gz_tianhe`、`fs_shunde`、`ecom_demo`） |
+| `region_id` | `VARCHAR(64)` | `NOT NULL, INDEX` | 目标租户站点 ID（如 `gz_tianhe`、`fs_shunde`） |
 | `ticket_id` | `VARCHAR(64)` | `NOT NULL, INDEX` | 被查验工单内部 ID |
 | `ticket_no` | `VARCHAR(64)` | `NULLABLE` | 被查验工单业务编号 |
 | `actor_user_id` | `TEXT` | `NOT NULL, INDEX` | 执行查验的管理员用户 ID |
@@ -509,7 +507,7 @@ PostgreSQL 16 实例 (ticket_radar, image: pgvector/pgvector:pg16)
 
 ### 2. `0012_perf_indexes.sql`（缺资料持久化触发器 + 三段归并 + 覆盖索引）
 1. **`is_missing_info` 触发器持久化列与部分索引（彻底消除全表 POSIX 正则扫描）**：
-   - 创建 `public.compute_ticket_is_missing_info(p_status, p_address, p_subdistrict, p_canonical_subject, p_is_ecommerce)`（`IMMUTABLE PARALLEL SAFE`），规则与 `lib/civic-missing.ts` 完全一致：已办结工单返回 `false`；镇街/渠道为空、地址为空或等于镇街（电商域地址长度 ≤ 6）、主体为空或命中 50+ 通用泛化词/正则时返回 `true`。
+   - 创建 `public.compute_ticket_is_missing_info(...)`（`IMMUTABLE PARALLEL SAFE`），规则与 `lib/civic-missing.ts` 完全一致：已办结工单返回 `false`；镇街为空、地址为空或等于镇街、主体为空或命中 50+ 通用泛化词/正则时返回 `true`。
    - 为各租户 `tickets` 表幂等添加 `updated_at` 与 `is_missing_info BOOLEAN NOT NULL DEFAULT false`，增量回填存量变化行，并挂载固化了域参数（`'true'` / `'false'`）的 `BEFORE INSERT OR UPDATE OF status, address, subdistrict, canonical_subject, is_missing_info` 触发器 `trg_tickets_sync_missing_info`。
    - 建立部分索引：`idx_tickets_missing_info_ct ON tickets (create_time DESC, id DESC) WHERE is_missing_info = true`，让 `GET /api/workorders?tab=missing_info` 与统计聚合毫秒级命中。
 2. **`tab=pending` 三段归并索引（消除 10 万+ 行全表 `CASE` 排序）**：
@@ -558,8 +556,6 @@ docker exec 12345-postgres psql -U postgres -d ticket_radar -c "
   VACUUM ANALYZE region_gz_tianhe.themes;
   VACUUM ANALYZE region_fs_shunde.tickets;
   VACUUM ANALYZE region_fs_shunde.themes;
-  VACUUM ANALYZE region_ecom_demo.tickets;
-  VACUUM ANALYZE region_ecom_demo.themes;
 "
 ```
 

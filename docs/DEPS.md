@@ -1,6 +1,6 @@
 # 项目依赖清单与组件架构披露 (Dependencies & Components)
 
-> **项目名称**：民声智理 · 12345 政务热线认知中枢与 AI 智能研判系统 (多城市 / 多租户 / 双业务域 V2 生产架构)  
+> **项目名称**：民声智理 · 12345 政务热线认知中枢与 AI 智能研判系统 (多城市 / 多租户 V2 生产架构)  
 > **研发团队**：赢了就回家吃鱼生  
 > **依赖核对基准**：根目录 [`package.json`](../package.json) 与 `packages/*/package.json`  
 > **合规结论**：全栈开源依赖均采用宽松商业友好许可证（**MIT / ISC / Apache-2.0 / Unlicense**），无 GPL/AGPL 传染性协议。
@@ -95,7 +95,7 @@
 | **PostgreSQL 16 + `pgvector` + `pg_trgm`** | 多租户物理 Schema 存储、`halfvec(1024)` 语义向量检索、GIN 三元组模糊检索与覆盖索引 | `pgvector/pgvector:pg16`、`DATABASE_URL` | 本地/内网自托管 |
 | **本地 / Colab / 云端 OpenAI 兼容 LLM** | System-2 抽取、主题建议、Copilot 研判与 AI Scout 拓荒（默认本地 `8132` + 云端 `OPENAI_*` 回退） | `SYSTEM_TWO_ENDPOINTS`、`OPENAI_*`、`public.compute_nodes` | 支持纯本地 `llama-server` / Ollama / vLLM 离线闭环 |
 | **Embedding & Rerank 服务** | `BAAI/bge-m3` 向量化与 `bge-reranker-v2-m3` 精排 | `EMBEDDING_*`、`RERANK_*`、`public.compute_nodes` | 支持本地 `8133` 节点或云端回退 |
-| **国家天地图 (Tianditu CGCS2000)** | 政务域矢量/影像/注记瓦片代理（`/api/map/tile`）与正逆地理编码（`/api/map/geocode`） | `TIANDITU_SERVER_KEY`（仅服务端读取） | 服务端 1000 瓦片 LRU 缓存 + 30 天浏览器不可变缓存；电商域（`hasGeoMap: false`）完全不调用 |
+| **国家天地图 (Tianditu CGCS2000)** | 政务域矢量/影像/注记瓦片代理（`/api/map/tile`）与正逆地理编码（`/api/map/geocode`） | `TIANDITU_SERVER_KEY`（仅服务端读取） | 服务端 1000 瓦片 LRU 缓存 + 30 天浏览器不可变缓存 |
 | **Stream-ASR 模型与 WASM 资源** | 端侧流式语音识别模型分片与 WASM 运行时 | `NEXT_PUBLIC_STREAM_ASR_MODEL_URL`、`NEXT_PUBLIC_STREAM_ASR_WASM_URL`（默认 `https://asr.firetable.tech`） | 可切换内网静态资源镜像；无麦/离线时自动退化纯文字输入 |
 | **Project XiaoChun 数字人嵌入服务** | 3D 数字人渲染与语音动作编排 | `NEXT_PUBLIC_XIAOCHUN_EMBED_URL`（默认 `https://xiaochun.firetable.tech/embed`） | 可切换内网部署地址 |
 | **可选通知通道 (Webhook / SMTP)** | 主动治理闭环告警与工单回执外发 | `AGENT_WEBHOOK_URL`、`SMTP_*` | 未配置时仅站内记录 `disposal_logs` 与模拟通道 |
@@ -122,7 +122,6 @@ app/
     ├── civic/                                 # Civic Light 核心组件库
     │   ├── civic-nav.tsx / nav-items.ts       # 全局导航与站点切换器
     │   ├── civic-geo-map.tsx / civic-map.tsx  # Leaflet + 天地图 CGCS2000 政务态势地图
-    │   ├── domain-channel-matrix.tsx          # 电商域 (hasGeoMap=false) 全渠道与仓网压力矩阵
     │   ├── voice-chat-composer.tsx            # 统一语音/文字输入器 (Stream-ASR 实时转写)
     │   ├── disposal-timeline.tsx              # 工单/主题处置审计时间线
     │   ├── ticket-verdict-view.tsx            # 工单详情研判卡与地理点位卡
@@ -141,7 +140,7 @@ backend/agent/
 └── copilot-tools.ts                           # 9 个绑定当前 region 的只读与提案工具
 
 lib/
-├── app-domain.ts / domain-profile.ts          # APP_DOMAIN 双域隔离与 DomainProfile (hasGeoMap)
+├── domain-profile.ts                          # 租户 DomainProfile 拓扑与术语配置 (hasGeoMap)
 ├── agent-governance.ts                        # 市民受理/重开、L1/L2/L3 巡检、外呼补全、48h回访、专报
 ├── civic-cache.ts                             # globalThis 共享 SWR 软硬双过期缓存
 ├── civic-missing.ts                           # 缺资料判定规则与 PG 触发器 DDL 单一真源
