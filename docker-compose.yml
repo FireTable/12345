@@ -17,10 +17,6 @@
 #   3. ssh root@VPS 'cd /opt/12345-stack && docker compose --env-file .env.vps up -d --build'
 #   4. Caddyfile 加 vhost: <your-domain> → ticket-radar-app:3100
 #   5. docker exec langgraph-app-caddy-1 caddy reload --config /etc/caddy/Caddyfile
-#
-# 独立域名启动电商售后客诉站（同镜像双实例，Caddy 按子域分流）：
-#   - https://12345.firetable.tech → 12345-app:3100     (APP_DOMAIN=GOV_12345)
-#   - https://ecom.firetable.tech  → 12345-ecom-app:3100 (APP_DOMAIN=ECOMMERCE_CS)
 # ============================================================
 
 services:
@@ -64,7 +60,7 @@ services:
 
   app:
     # Service renamed: ticket-radar-app (避免 DNS clash with langgraph-app 的 `app`)
-    image: ticket-radar:v0.1.28
+    image: ticket-radar:v0.1.30
     build:
       context: .
       dockerfile: Dockerfile
@@ -88,31 +84,6 @@ services:
     expose:
       - "3100"
     # No host port mapping — caddy reaches 12345-app:3100 via langgraph-app_default
-    networks:
-      - default
-      - langgraph-app_default
-
-  ecom-app:
-    # 复用同一生产镜像，独立运行电商售后客诉域 (https://ecom.firetable.tech)
-    image: ticket-radar:v0.1.28
-    container_name: 12345-ecom-app
-    restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/ticket_radar
-      NODE_ENV: production
-      PORT: 3100
-      HOSTNAME: 0.0.0.0
-      APP_DOMAIN: ECOMMERCE_CS
-      BETTER_AUTH_URL: https://ecom.firetable.tech
-      BETTER_AUTH_TRUSTED_ORIGINS: https://ecom.firetable.tech
-      CIVIC_SKIP_BOOTSTRAP: "1"
-    env_file:
-      - .env.vps
-    expose:
-      - "3100"
     networks:
       - default
       - langgraph-app_default

@@ -31,8 +31,8 @@ function LoginForm() {
   const registerTabRef = useRef<HTMLButtonElement>(null);
 
   // 登录表单状态
-  const [account, setAccount] = useState("admin");
-  const [password, setPassword] = useState("admin");
+  const [account, setAccount] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loginInteracted, setLoginInteracted] = useState<Record<string, boolean>>({});
   const [loginErrors, setLoginErrors] = useState<Record<string, string>>({});
@@ -240,28 +240,6 @@ function LoginForm() {
     });
   };
 
-  const handleQuickFillAdmin = () => {
-    setAuthTab("login");
-    setAccount("admin");
-    setPassword("admin");
-    setErrorMessage("");
-    setLoginErrors({});
-    setLiveAnnouncement("已填入管理员体验凭证");
-    toast.info("已填入管理员体验凭证 (admin / admin)");
-  };
-
-  const handleQuickFillCitizen = () => {
-    setAuthTab("login");
-    setAccount("citizen");
-    setPassword("citizen123");
-    setErrorMessage("");
-    setLoginErrors({});
-    setLiveAnnouncement(`已填入${isEcommerce ? "消费者买家" : "普通市民"}体验凭证`);
-    toast.info(
-      `已填入${isEcommerce ? "消费者买家" : "普通市民"}体验凭证 (citizen / citizen123)`
-    );
-  };
-
   return (
     <div className="login-container">
       <div className="login-bg-glow login-bg-glow-1" />
@@ -277,29 +255,6 @@ function LoginForm() {
               ? "快慢双引擎协同 · SKU / 仓网实体对齐与客诉闭环"
               : "快慢双引擎协同 · 微观时空对齐与治理闭环"}
           </p>
-        </div>
-
-        {/* 紧凑单行演示凭证快捷填入条（无嵌套卡框） */}
-        <div className="mb-3 grid grid-cols-2 sm:flex sm:items-center gap-1.5 rounded-lg bg-slate-100/80 p-1.5">
-          <span className="hidden sm:inline px-1 text-[13px] font-medium text-slate-600 shrink-0">
-            演示
-          </span>
-          <button
-            type="button"
-            onClick={handleQuickFillAdmin}
-            aria-label="填入管理员演示账号 admin / admin"
-            className="inline-flex min-h-11 sm:min-h-9 sm:flex-1 items-center justify-center rounded-md bg-white px-2 text-[13px] font-medium text-blue-700 hover:bg-blue-50 transition-colors cursor-pointer tabular-nums whitespace-nowrap min-w-0"
-          >
-            管理员 admin/admin
-          </button>
-          <button
-            type="button"
-            onClick={handleQuickFillCitizen}
-            aria-label={`填入${isEcommerce ? "买家" : "市民"}演示账号 citizen / citizen123`}
-            className="inline-flex min-h-11 sm:min-h-9 sm:flex-1 items-center justify-center rounded-md bg-white px-2 text-[13px] font-medium text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer tabular-nums whitespace-nowrap min-w-0"
-          >
-            {isEcommerce ? "买家" : "市民"} citizen/citizen123
-          </button>
         </div>
 
         {/* 无障碍 Tab 切换：登录 / 体验注册 */}
@@ -389,7 +344,7 @@ function LoginForm() {
                       ? "!border-red-500 bg-red-50/40"
                       : ""
                   }`}
-                  placeholder="请输入用户名或邮箱（admin / citizen）"
+                  placeholder="请输入用户名或邮箱"
                   value={account}
                   onChange={(e) => {
                     const val = e.target.value;
